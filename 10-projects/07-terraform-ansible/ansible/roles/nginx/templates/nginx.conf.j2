@@ -1,0 +1,24 @@
+# Managed by Ansible - changes will be overwritten
+user nginx;
+worker_processes {{ nginx_worker_processes }};
+error_log /var/log/nginx/error.log notice;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    access_log    /var/log/nginx/access.log;
+    sendfile      on;
+    server_tokens off;
+
+    server {
+        listen {{ nginx_port }} default_server;
+        server_name _;
+        root /usr/share/nginx/html;
+        index index.html;
+    }
+}

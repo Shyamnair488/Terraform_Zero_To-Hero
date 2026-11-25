@@ -1,0 +1,19 @@
+# LEGACY method (your original project): map IAM identities through the aws-auth ConfigMap.
+# Replace the <PLACEHOLDERS>. New clusters should use EKS ACCESS ENTRIES instead (see README in this folder).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-auth
+  namespace: kube-system
+data:
+  mapRoles: |
+    - groups:
+      - system:bootstrappers
+      - system:nodes
+      rolearn: arn:aws:iam::<ACCOUNT_ID>:role/<NODE_GROUP_ROLE_NAME>
+      username: system:node:{{EC2PrivateDNSName}}
+  mapUsers: |
+    - userarn: arn:aws:iam::<ACCOUNT_ID>:user/<IAM_USER>
+      username: <IAM_USER>
+      groups:
+        - system:masters

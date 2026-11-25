@@ -1,0 +1,16 @@
+# CI for THIS learning repo: formats and validates every example. No cloud credentials needed.
+name: validate-examples
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: fmt check
+        run: terraform fmt -check -recursive
+      - name: validate all examples
+        run: ./scripts/validate-all.sh

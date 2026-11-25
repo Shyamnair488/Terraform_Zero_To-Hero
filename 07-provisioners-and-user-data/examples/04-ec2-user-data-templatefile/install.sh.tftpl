@@ -1,0 +1,17 @@
+#!/bin/bash
+# Rendered by Terraform's templatefile(). ${...} are Terraform placeholders.
+# To use a literal shell variable write $${VAR}.
+set -euxo pipefail
+
+%{ for pkg in packages ~}
+dnf install -y ${pkg}
+%{ endfor ~}
+
+systemctl enable --now httpd
+
+HOST="$(hostname -f)"
+cat > /var/www/html/index.html <<HTML
+<h1>${site_title}</h1>
+<p>Environment: ${env}</p>
+<p>Served by: $${HOST}</p>
+HTML

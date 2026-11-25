@@ -1,0 +1,5 @@
+# cp terraform.tfvars.example terraform.tfvars
+# key_name        = "my-key"                # existing EC2 key pair in the region (null = no SSH)
+# ssh_cidr_blocks = ["203.0.113.10/32"]     # YOUR public IP
+# github_repo_url = "https://github.com/Shyamnair488/villa-haven-book.git"
+# instance_type   = "t3.small"

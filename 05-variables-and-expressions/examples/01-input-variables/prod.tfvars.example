@@ -1,0 +1,8 @@
+app_name = "billing"
+replicas = 6
+env      = "prod"
+server = {
+  name = "billing-prod"
+  cpu  = 8
+  spot = false
+}

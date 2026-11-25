@@ -1,0 +1,122 @@
+// Declarative Jenkins pipeline for Terraform.
+// Prereqs: Terraform + git on the agent, plugins: Pipeline, Git, Credentials Binding, AnsiColor, AWS Credentials.
+// Credentials: either an IAM instance profile on the Jenkins EC2 (no keys!) or a Jenkins credential with id "aws-terraform".
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    ansiColor('xterm')
+    disableConcurrentBuilds()          // never two applies at once (state locking is the 2nd line of defence)
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+
+  parameters {
+    choice(name: 'ENVIRONMENT', choices: ['dev', 'staging', 'prod'], description: 'Target environment')
+    choice(name: 'ACTION', choices: ['plan-and-apply', 'plan-only', 'destroy'], description: 'What to do')
+  }
+
+  environment {
+    TF_IN_AUTOMATION   = 'true'
+    TF_INPUT           = '0'
+    AWS_DEFAULT_REGION = 'us-east-1'
+    TF_DIR             = '10-projects/06-cicd-pipelines/infra'
+    STATE_BUCKET       = 'REPLACE-WITH-YOUR-STATE-BUCKET'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+
+    stage('Tool versions') {
+      steps { sh 'terraform version && git --version' }
+    }
+
+    stage('Init') {
+      steps {
+        dir(env.TF_DIR) {
+          withAws {
+            sh """
+              terraform init \\
+                -backend-config="bucket=${STATE_BUCKET}" \\
+                -backend-config="key=cicd-demo/${params.ENVIRONMENT}/terraform.tfstate" \\
+                -backend-config="region=${AWS_DEFAULT_REGION}" \\
+                -backend-config="use_lockfile=true"
+            """
+          }
+        }
+      }
+    }
+
+    stage('Format & Validate') {
+      steps {
+        dir(env.TF_DIR) {
+          sh 'terraform fmt -check -recursive'
+          sh 'terraform validate'
+        }
+      }
+    }
+
+    stage('Plan') {
+      when { expression { params.ACTION != 'destroy' } }
+      steps {
+        dir(env.TF_DIR) {
+          withAws {
+            sh "terraform plan -out=tfplan -var=environment=${params.ENVIRONMENT}"
+          }
+          archiveArtifacts artifacts: 'tfplan', fingerprint: true
+        }
+      }
+    }
+
+    stage('Approval') {
+      when { expression { params.ACTION != 'plan-only' } }
+      steps {
+        timeout(time: 30, unit: 'MINUTES') {
+          input message: "Apply to ${params.ENVIRONMENT}? Review the plan above.", ok: 'Yes, deploy'
+        }
+      }
+    }
+
+    stage('Apply') {
+      when { expression { params.ACTION == 'plan-and-apply' } }
+      steps {
+        dir(env.TF_DIR) {
+          withAws { sh 'terraform apply -input=false tfplan' }
+        }
+      }
+    }
+
+    stage('Destroy') {
+      when { expression { params.ACTION == 'destroy' } }
+      steps {
+        dir(env.TF_DIR) {
+          withAws { sh "terraform destroy -auto-approve -var=environment=${params.ENVIRONMENT}" }
+        }
+      }
+    }
+  }
+
+  post {
+    success { echo "Terraform ${params.ACTION} on ${params.ENVIRONMENT} finished." }
+    failure { echo 'Pipeline failed - check the stage logs (state lock? credentials? plan error?)' }
+    cleanup { cleanWs() }
+  }
+}
+
+// Helper: use the Jenkins credential "aws-terraform" if present; with an instance profile you can just run the closure.
+def withAws(Closure body) {
+  try {
+    withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-terraform']]) {
+      body()
+    }
+  } catch (hudson.AbortException e) {
+    if (e.message?.contains('Could not find credentials')) {
+      echo 'No aws-terraform credential found -> relying on the instance profile'
+      body()
+    } else {
+      throw e
+    }
+  }
+}

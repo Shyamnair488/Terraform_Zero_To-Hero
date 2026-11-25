@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html>
+<head><title>{{ app_name }}</title></head>
+<body style="font-family:sans-serif;text-align:center;margin-top:8%;background:{{ site_color }};color:white">
+  <h1>{{ site_message }}</h1>
+  <p>Server: <b>{{ inventory_hostname }}</b> ({{ ansible_default_ipv4.address | default('n/a') }})</p>
+  <p>Provisioned by <b>Terraform</b>, configured by <b>Ansible</b>.</p>
+</body>
+</html>

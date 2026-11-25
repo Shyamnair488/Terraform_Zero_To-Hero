@@ -1,0 +1,9 @@
+# cp backend.hcl.example backend.hcl
+bucket       = "shyam-remote-state-bucket"   # must match lab-06a
+key          = "terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true                          # S3-native locking (Terraform >= 1.10)
+
+# Classic DynamoDB locking (what your original used) - deprecated, but can be enabled alongside:
+# dynamodb_table = "Shyam-DynamoDB-Table"

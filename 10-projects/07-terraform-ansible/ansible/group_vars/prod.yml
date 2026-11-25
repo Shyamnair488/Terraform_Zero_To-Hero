@@ -1,0 +1,4 @@
+---
+site_message: "PRODUCTION environment"
+site_color: "#c62828"
+nginx_worker_processes: 4

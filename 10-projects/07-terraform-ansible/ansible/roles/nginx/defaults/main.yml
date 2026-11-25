@@ -1,0 +1,5 @@
+---
+nginx_port: 80
+nginx_worker_processes: auto
+site_message: "Hello"
+site_color: "#1565c0"

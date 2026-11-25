@@ -1,0 +1,73 @@
+# Copy to the ROOT of your GitLab repo as .gitlab-ci.yml (adjust TF_ROOT).
+# CI/CD variables to set (Settings -> CI/CD -> Variables, "Masked"):
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (or use OIDC, see below), TF_STATE_BUCKET
+image:
+  name: hashicorp/terraform:1.17      # pin the minor version you use locally
+  entrypoint: [""]
+
+variables:
+  TF_ROOT: 10-projects/06-cicd-pipelines/infra
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  AWS_DEFAULT_REGION: us-east-1
+  TF_ENV: dev
+
+stages: [validate, plan, apply, destroy]
+
+default:
+  before_script:
+    - cd "$TF_ROOT"
+    - |
+      terraform init \
+        -backend-config="bucket=$TF_STATE_BUCKET" \
+        -backend-config="key=cicd-demo/$TF_ENV/terraform.tfstate" \
+        -backend-config="region=$AWS_DEFAULT_REGION" \
+        -backend-config="use_lockfile=true"
+  cache:
+    key: "$CI_COMMIT_REF_SLUG"
+    paths:
+      - $TF_ROOT/.terraform/
+
+fmt:
+  stage: validate
+  script: terraform fmt -check -recursive
+
+validate:
+  stage: validate
+  script: terraform validate
+
+plan:
+  stage: plan
+  script:
+    - terraform plan -out=tfplan -var="environment=$TF_ENV"
+    - terraform show -no-color tfplan > plan.txt
+  artifacts:
+    paths:
+      - $TF_ROOT/tfplan
+      - $TF_ROOT/plan.txt
+    expire_in: 1 week
+
+apply:
+  stage: apply
+  script: terraform apply -input=false tfplan
+  dependencies: [plan]
+  environment:
+    name: $TF_ENV
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual            # manual gate = approval button in the pipeline
+
+destroy:
+  stage: destroy
+  script: terraform destroy -auto-approve -var="environment=$TF_ENV"
+  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+
+# --- Keyless AWS auth with GitLab OIDC (recommended over stored keys) ---
+# Add to `default:`
+#   id_tokens:
+#     AWS_TOKEN: { aud: sts.amazonaws.com }
+# and exchange it for temporary credentials with `aws sts assume-role-with-web-identity` (or AWS_WEB_IDENTITY_TOKEN_FILE),
+# after creating an IAM OIDC provider for gitlab.com (or your self-hosted URL) - same idea as ../github-actions/oidc-setup.

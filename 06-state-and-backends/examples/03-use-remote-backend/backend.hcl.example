@@ -1,0 +1,9 @@
+# cp backend.hcl.example backend.hcl   and fill in YOUR bucket (from the bootstrap output)
+bucket       = "tfstate-123456789012-us-east-1"
+key          = "demo/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true # S3-native locking (Terraform >= 1.10). No DynamoDB needed.
+
+# Legacy alternative (deprecated, will be removed in a future minor version):
+# dynamodb_table = "terraform-state-lock"

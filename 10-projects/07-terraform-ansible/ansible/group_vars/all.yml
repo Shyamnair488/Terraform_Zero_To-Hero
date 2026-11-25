@@ -1,0 +1,6 @@
+---
+# Defaults for every environment
+app_name: terraform-ansible-demo
+nginx_port: 80
+nginx_worker_processes: auto
+site_message: "Hello from Ansible"

@@ -1,0 +1,7 @@
+app_name = "billing"
+replicas = 3
+env      = "dev"
+tags = {
+  team = "payments"
+  cost = "cc-42"
+}

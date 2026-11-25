@@ -1,0 +1,28 @@
+# Rename to main.tf and run `terraform validate`. There are 4 bugs - find and fix them!
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+
+variable "name" {
+  type = string
+}
+
+resource "local_file" "greeting" {
+  filename = "${path.module}/greeting.txt"
+  content  = "Hello, ${var.nam}"           # BUG 1
+}
+
+resource "local_file" "copy" {
+  filename = "${path.module}/copy.txt"
+  content  = local_file.greting.content    # BUG 2
+  count    = "three"                       # BUG 3
+}
+
+output "path" {
+  value = local_file.greeting.file_name    # BUG 4
+}
